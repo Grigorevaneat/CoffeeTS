@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>КОФЕЙНЯ · КАССА</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ================= ЭКРАН ЛОГИНА ================= -->
+<div id="screen-login" class="screen active">
+  <div class="login-layout">
+    <aside class="login-hero" aria-hidden="true">
+      <img src="assets/cup-doodle.png" alt="" class="login-hero-cup">
+      <p class="login-hero-script">СВЕЖИЙ КОФЕ И ХОРОШЕЕ НАСТРОЕНИЕ</p>
+    </aside>
+
+    <div class="login-card">
+      <h1 class="brand-title" id="login-brand-title">КОФЕЙНЯ</h1>
+      <p class="brand-sub">КАССА КОНФЕРЕНЦИИ</p>
+
+      <label for="login-password" class="field-label">ПАРОЛЬ</label>
+      <div class="input-icon">
+        <span class="ic ic-field" data-icon="lock"></span>
+        <input id="login-password" type="password" class="input" placeholder="ВВЕДИТЕ ПАРОЛЬ" autocomplete="off">
+      </div>
+      <div id="login-error" class="error-text"></div>
+      <button id="btn-login" class="btn btn-primary btn-block btn-lg">ВОЙТИ</button>
+      <p class="login-hint">СМЕНА СТАРТУЕТ АВТОМАТИЧЕСКИ · КАССИР «КАССА»</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ОСНОВНОЕ ПРИЛОЖЕНИЕ ================= -->
+<div id="screen-app" class="screen">
+
+  <!-- Шапка -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="header-brand">
+        <img src="assets/barista-logo.png" alt="" class="header-logo">
+        <span class="header-title" id="header-title">КОФЕЙНЯ</span>
+      </div>
+      <span id="conn-indicator" class="conn-indicator conn-online">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span id="conn-text">ОНЛАЙН</span>
+      </span>
+      <span id="header-shift-time" class="header-shift-time"></span>
+    </div>
+
+    <div class="header-center">
+      <div class="segmented" id="mode-switch" role="tablist" aria-label="РЕЖИМ ЭКРАНА">
+        <button data-mode="cashier" class="seg-btn" role="tab">КАССА</button>
+        <button data-mode="queue"   class="seg-btn" role="tab">ОЧЕРЕДЬ</button>
+        <button data-mode="both"    class="seg-btn active" role="tab">ОБА</button>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <button id="btn-timer" class="btn btn-ghost btn-timer" title="СТОП-ПРОДАЖИ ЧЕРЕЗ 10 МИНУТ"></button>
+      <button id="btn-logout" class="btn btn-ghost btn-icon" title="ВЫЙТИ" aria-label="ВЫЙТИ"></button>
+      <button id="btn-close-shift" class="btn btn-accent">ЗАКРЫТЬ СМЕНУ</button>
+    </div>
+  </header>
+
+  <!-- Таймер-плашка -->
+  <div id="timer-banner" class="timer-banner" hidden>
+    <span class="timer-banner-left">
+      <span class="ic" data-icon="timer"></span>
+      <span id="timer-text">ДО СТОП-ПРОДАЖ: 10:00</span>
+    </span>
+    <button id="btn-timer-cancel" class="btn btn-ghost btn-sm">ОТМЕНИТЬ</button>
+  </div>
+
+  <!-- Рабочая область -->
+  <main id="workspace" class="workspace mode-both">
+
+    <!-- Очередь (сверху в режиме «Оба») -->
+    <section id="panel-queue" class="panel panel-queue">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="ic" data-icon="queue"></span>
+          <h3>ОЧЕРЕДЬ</h3>
+        </div>
+        <div class="queue-meta">
+          <span class="queue-meta-label">НЕ ГОТОВО</span>
+          <span id="queue-count" class="badge">0</span>
+        </div>
+      </div>
+      <div id="queue-list" class="queue-list">
+        <div class="empty-state">
+          <img src="assets/cup-character.png" alt="" class="empty-doodle">
+          <span>ПОКА НЕТ ЗАКАЗОВ В ОЧЕРЕДИ</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Касса (снизу в режиме «Оба») -->
+    <section id="panel-cashier" class="panel panel-cashier">
+
+      <div class="guest-row">
+        <span class="ic ic-field" data-icon="user"></span>
+        <label class="field-label-inline" for="guest-name">ГОСТЬ</label>
+        <input id="guest-name" class="input input-guest" placeholder="ИМЯ ГОСТЯ (НЕОБЯЗАТЕЛЬНО)">
+      </div>
+
+      <div class="cashier-content">
+        <!-- Плитки -->
+        <div class="tiles-area">
+          <div id="category-black" class="category-block cat-black">
+            <h4 class="category-title"><span class="cat-dot"></span>ЧЕРНЫЙ КОФЕ</h4>
+            <div id="tiles-black" class="tiles-grid"></div>
+          </div>
+          <div id="category-milk" class="category-block cat-milk">
+            <h4 class="category-title"><span class="cat-dot"></span>С МОЛОКОМ</h4>
+            <div id="tiles-milk" class="tiles-grid"></div>
+          </div>
+          <div id="category-cocoa" class="category-block cat-cocoa">
+            <h4 class="category-title"><span class="cat-dot"></span>КАКАО</h4>
+            <div id="tiles-cocoa" class="tiles-grid"></div>
+          </div>
+          <div id="category-ice" class="category-block cat-ice">
+            <h4 class="category-title"><span class="cat-dot"></span>ICE КОФЕ</h4>
+            <div id="tiles-ice" class="tiles-grid"></div>
+          </div>
+        </div>
+
+        <!-- Корзина -->
+        <div class="cart-area">
+          <div class="cart-head">
+            <span class="ic" data-icon="cart"></span>
+            <h4>В ЗАКАЗЕ</h4>
+          </div>
+          <div id="cart-list" class="cart-list">
+            <div class="empty-state">
+              <img src="assets/cup-doodle.png" alt="" class="empty-doodle empty-doodle-sm">
+              <span>ВЫБЕРИТЕ НАПИТОК СЛЕВА</span>
+            </div>
+          </div>
+
+          <div class="cart-summary">
+            <div class="cart-total-row">
+              <span class="cart-total-label">СУММА</span>
+              <span id="cart-total" class="cart-total-value">0 ₽</span>
+              <button id="btn-override" class="btn btn-ghost btn-icon btn-icon-sm" title="СКОРРЕКТИРОВАТЬ СУММУ" aria-label="СКОРРЕКТИРОВАТЬ СУММУ"></button>
+            </div>
+
+            <div id="override-row" class="override-row" hidden>
+              <label class="field-label-inline" for="override-input">СВОЯ СУММА</label>
+              <input id="override-input" class="input" type="number" min="0" step="1" placeholder="0">
+              <button id="btn-override-reset" class="btn btn-ghost btn-sm">СБРОСИТЬ</button>
+            </div>
+
+            <div class="payment-row">
+              <button id="pay-cash" class="pay-btn active"></button>
+              <button id="pay-card" class="pay-btn"></button>
+            </div>
+
+            <div id="cash-fields" class="cash-fields">
+              <label class="field-label-inline" for="amount-given">ПОЛУЧЕНО</label>
+              <input id="amount-given" class="input" type="number" min="0" step="1" placeholder="0">
+            </div>
+
+            <div id="change-row" class="change-row" hidden>
+              <span class="change-label">СДАЧА</span>
+              <span id="change-value" class="change-value">0 ₽</span>
+            </div>
+
+            <button id="btn-submit-order" class="btn btn-primary btn-block btn-submit">ОФОРМИТЬ ЗАКАЗ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ================= МОДАЛКА МОДИФИКАТОРОВ ================= -->
+<div id="modal-modifiers" class="modal-backdrop" hidden style="display:none">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-header">
+      <div class="modal-header-text">
+        <span class="modal-kicker">НАПИТОК</span>
+        <h3 id="modal-title">НАПИТОК</h3>
+      </div>
+      <button id="modal-close" class="modal-close" aria-label="ЗАКРЫТЬ"></button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+    <div class="modal-footer modal-footer-split">
+      <button id="modal-cancel" class="btn btn-ghost">ОТМЕНА</button>
+      <button id="modal-add" class="btn btn-primary">В ЗАКАЗ — 0 ₽</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= МОДАЛКА ЗАКРЫТИЯ СМЕНЫ ================= -->
+<div id="modal-close-shift" class="modal-backdrop" hidden style="display:none">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <div class="modal-header-text">
+        <span class="modal-kicker">ЗАВЕРШЕНИЕ</span>
+        <h3>ЗАКРЫТЬ СМЕНУ?</h3>
+      </div>
+      <button id="close-shift-x" class="modal-close" aria-label="ЗАКРЫТЬ"></button>
+    </div>
+    <div id="close-shift-body" class="modal-body"></div>
+    <div class="modal-footer modal-footer-split">
+      <button id="btn-close-shift-back" class="btn btn-ghost">← НАЗАД</button>
+      <button id="btn-close-shift-confirm" class="btn btn-accent">ЗАКРЫТЬ СМЕНУ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= МОДАЛКА «НЕЗАКРЫТАЯ СМЕНА» ================= -->
+<div id="modal-open-shift" class="modal-backdrop" hidden style="display:none">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <div class="modal-header-text">
+        <span class="modal-kicker">ОБНАРУЖЕНА</span>
+        <h3>НЕЗАКРЫТАЯ СМЕНА</h3>
+      </div>
+    </div>
+    <div id="open-shift-body" class="modal-body"></div>
+    <div class="modal-footer modal-footer-col">
+      <button id="btn-continue-shift" class="btn btn-primary btn-block">ПРОДОЛЖИТЬ ЕЁ</button>
+      <button id="btn-close-old-shift" class="btn btn-accent btn-block">ЗАКРЫТЬ ЕЁ СЕЙЧАС</button>
+      <button id="btn-abandon-old-shift" class="btn btn-ghost btn-block">НАЧАТЬ НОВУЮ (БЕЗ ЗАКРЫТИЯ)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ТОСТЫ ================= -->
+<div id="toast-container" class="toast-container"></div>
+
+<script src="config.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
