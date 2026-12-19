@@ -1,0 +1,1 @@
+Copyright (c) 2023 by Gophmann A.L. All rights reserved.
