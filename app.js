@@ -22,7 +22,9 @@ const state = {
   editingIndex: null,
   modalDraft: null,
   queue: [],
-  outbox: JSON.parse(localStorage.getItem('kassa_outbox') || '[]')
+  outbox: JSON.parse(localStorage.getItem('kassa_outbox') || '[]'),
+  /* размеры окон, заданные пользователем (null = базовый вариант) */
+  layout: JSON.parse(localStorage.getItem('kassa_layout') || 'null')
 };
 
 /* ---------- утилиты ---------- */
@@ -112,6 +114,7 @@ function paintIcons() {
   if ($('modal-close')) $('modal-close').innerHTML = icon('close');
   if ($('close-shift-x')) $('close-shift-x').innerHTML = icon('close');
   $('btn-timer').innerHTML = `${icon('timer')}<span>10 мин</span>`;
+  if ($('btn-window-settings')) $('btn-window-settings').innerHTML = icon('sliders');
   $('btn-logout').innerHTML = icon('logout');
   $('btn-override').innerHTML = icon('edit');
   $('pay-cash').innerHTML = `${icon('cash')}<span>НАЛИЧНЫЕ</span>`;
@@ -252,6 +255,8 @@ function applyMode(mode) {
   state.mode = mode;
   localStorage.setItem('kassa_mode', mode);
   $('workspace').className = 'workspace mode-' + mode;
+  /* мелочь для вёрстки: при «Оба» обновляем зависимые ограничения */
+  if (state.layout) syncWindowLayoutBounds();
   document.querySelectorAll('#mode-switch .seg-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.mode === mode);
   });
@@ -535,25 +540,63 @@ function renderCart() {
 
   if (state.overrideActive) {
     $('override-row').hidden = false;
-    $('override-input').value = state.overrideValue !== null ? state.overrideValue : '';
+    /* не перезаписываем значение, пока пользователь в нём печатает */
+    if (document.activeElement !== $('override-input')) {
+      $('override-input').value = state.overrideValue !== null ? state.overrideValue : '';
+    }
   } else {
     $('override-row').hidden = true;
   }
+  updateOverrideButton();
   $('cart-total').textContent = getCurrentTotal() + ' ₽';
   updateChange();
 }
 
+/* подсветка карандаша в режиме «своя сумма» */
+function updateOverrideButton() {
+  const btn = $('btn-override');
+  if (!btn) return;
+  btn.classList.toggle('active', state.overrideActive);
+  btn.title = state.overrideActive
+    ? 'ВЕРНУТЬ РАСЧЁТ ПО НАПИТКАМ'
+    : 'СВОЯ СУММА — НАЖМИТЕ И ВВЕДИТЕ';
+}
+
+/* Сценарий 1: карандаш → поле «своя сумма» сразу открыто и в фокусе.
+   Повторное нажатие закрывает поле и возвращает расчёт по напиткам. */
 $('btn-override').addEventListener('click', () => {
-  state.overrideActive = !state.overrideActive;
-  state.overrideValue = state.overrideActive
-    ? state.cart.reduce((s, d) => s + (Number(d.total) || 0), 0)
-    : null;
-  renderCart();
+  if (state.overrideActive) {
+    /* повторный клик по карандашу — вернуть расчёт по напиткам */
+    state.overrideActive = false;
+    state.overrideValue = null;
+    renderCart();
+    return;
+  }
+  /* карандаш — сразу открыть поле «своя сумма» и поставить в него курсор;
+     пока поле открыто, ввод в нём пересчитывает итог на лету (renderCart не вызываем,
+     чтобы не пересоздавать карточки корзины) */
+  state.overrideActive = true;
+  state.overrideValue = state.cart.reduce((s, d) => s + (Number(d.total) || 0), 0);
+  $('override-row').hidden = false;
+  const inp = $('override-input');
+  inp.value = state.overrideValue;
+  updateOverrideButton();
+  $('cart-total').textContent = getCurrentTotal() + ' ₽';
+  updateChange();
+  inp.focus();
+  inp.select();
 });
+/* Сценарий 2: печатаем сумму прямо в плашке — итог пересчитывается на лету */
 $('override-input').addEventListener('input', () => {
   state.overrideValue = readOverrideValue();
   $('cart-total').textContent = getCurrentTotal() + ' ₽';
   updateChange();
+});
+$('override-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('override-input').blur();
+  }
 });
 $('btn-override-reset').addEventListener('click', () => {
   state.overrideActive = false;
@@ -597,7 +640,7 @@ function updateChange() {
   const given = Number($('amount-given').value) || 0;
   const change = given - total;
   $('change-row').hidden = false;
-  $('change-value').textContent = change >= 0 ? change + ' ₽' : '0 ₽ · МАЛО';
+  $('change-value').textContent = change >= 0 ? change + ' ₽' : '0 ₽ ';
 }
 
 /* ============================================================
@@ -845,7 +888,8 @@ function tickTimer() {
     localStorage.removeItem('kassa_timer_ends');
     state.timerEndsAt = null;
     $('timer-banner').hidden = true;
-    alert('ОСТОРОЖНО, ИДЕТ ВОВА');
+    showStopSalesOverlay();
+    //alert('ОСТОРОЖНО, ИДЕТ ВОВА');
     return;
   }
   const totalSec = Math.ceil(left / 1000);
@@ -856,6 +900,23 @@ function tickTimer() {
   setTimeout(tickTimer, 500);
 }
 
+function showStopSalesOverlay() {
+  const ov = $('stop-sales-overlay');
+  if (!ov) return;
+  const ic = ov.querySelector('.stop-sales-icon');
+  if (ic) ic.innerHTML = ICONS.timer || '';
+  ov.style.display = 'flex';
+}
+
+function hideStopSalesOverlay() {
+  const ov = $('stop-sales-overlay');
+  if (ov) ov.style.display = 'none';
+}
+
+$('stop-sales-close').addEventListener('click', hideStopSalesOverlay);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') hideStopSalesOverlay();
+});
 /* ============================================================
  *  ЗАКРЫТИЕ СМЕНЫ
  * ============================================================ */
@@ -871,7 +932,6 @@ function openCloseShiftModal(shiftId, stats) {
   const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   $('close-shift-body').innerHTML = `
     <div class="stat-grid">
-      <div class="stat"><span class="stat-label">КАССИР</span><span class="stat-value">${(state.shift && state.shift.cashier) || 'КАССА'}</span></div>
       <div class="stat"><span class="stat-label">СМЕНА</span><span class="stat-value">${String(shiftId || '').slice(0, 8)}…</span></div>
       <div class="stat"><span class="stat-label">НАЧАЛО</span><span class="stat-value">${fmtTime(state.shift && state.shift.started_at)}</span></div>
       <div class="stat"><span class="stat-label">СЕЙЧАС</span><span class="stat-value">${now}</span></div>
@@ -928,9 +988,318 @@ $('btn-logout').addEventListener('click', () => {
   showScreen('login');
 });
 
+/* ============================================================
+ *  НАСТРОЙКА ОКОН (размеры очереди, корзины и списка плиток)
+ *  Базовый вариант = state.layout === null (тогда CSS работает по умолчанию).
+ *  Пользовательские размеры хранятся в localStorage 'kassa_layout':
+ *  { queue: 0.15..0.7 (доля высоты раб. области в режиме «Оба»),
+ *    cart: 0.2..0.75 (доля ширины кассы, отдаваемая корзине),
+ *    tile: 0.85..1.6 (множитель высоты плиток) }
+ * ============================================================ */
+const WL = {
+  KEY: 'kassa_layout',
+  DEF: { queue: 0.33, cart: 0.5, tile: 1 },
+  LIM: { queue: [0.15, 0.7], cart: [0.2, 0.75], tile: [0.85, 1.6] },
+  MIN_PX: { queue: 150, cart: 210, tiles: 260 },
+  GAP: { queue: 0.7, cart: 1 }, // rem: высота горизонтального / ширина вертикального разделителя (совпадает с --ws-gap-h / --ws-gap-v)
+  NARROW: 900 // px: ниже этой ширины раскладка кассы становится вертикальной (как в @media)
+};
+
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+function remPx() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+function isNarrow() { return window.innerWidth <= WL.NARROW; }
+function isBothMode() { return state.mode === 'both'; }
+function wsEl() { return $('workspace'); }
+function cashierContentEl() { return $('panel-cashier') ? $('panel-cashier').querySelector('.cashier-content') : null; }
+
+function wlLimits() {
+  const ws = wsEl();
+  const cc = cashierContentEl();
+  const rp = remPx();
+  const h = (ws && ws.clientHeight) || 0;
+  const w = (cc && cc.clientWidth) || 0;
+  const hTrack = Math.max(1, h - WL.GAP.queue * rp);
+  const wTrack = Math.max(1, w - WL.GAP.cart * rp);
+  return {
+    queueMin: h ? Math.max(WL.LIM.queue[0], WL.MIN_PX.queue / hTrack) : WL.LIM.queue[0],
+    queueMax: h ? Math.min(WL.LIM.queue[1], (hTrack - 240) / hTrack) : WL.LIM.queue[1],
+    cartMin: w ? Math.max(WL.LIM.cart[0], WL.MIN_PX.cart / wTrack) : WL.LIM.cart[0],
+    cartMax: w ? Math.min(WL.LIM.cart[1], (wTrack - WL.MIN_PX.tiles) / wTrack) : WL.LIM.cart[1]
+  };
+}
+
+/* ограничения CSS-переменных, применяемых к рабочей области */
+function syncWindowLayoutBounds() {
+  const ws = wsEl();
+  if (!ws) return;
+  const L = wlLimits();
+  ws.style.setProperty('--queue-fr-min', String(L.queueMin));
+  ws.style.setProperty('--queue-fr-max', String(L.queueMax));
+  ws.style.setProperty('--queue-fr-m-min', String(L.queueMin));
+  ws.style.setProperty('--queue-fr-m-max', String(L.queueMax));
+  ws.style.setProperty('--cashier-fr-min', String(L.cartMin));
+  ws.style.setProperty('--cashier-fr-max', String(L.cartMax));
+}
+
+/* применяет сохранённые размеры к вёрстке (или сбрасывает, если null) */
+function applyWindowLayout() {
+  const ws = wsEl();
+  if (!ws) return;
+  const L = state.layout;
+  syncWindowLayoutBounds();
+  if (!L) {
+    ws.style.removeProperty('--queue-fr');
+    ws.style.removeProperty('--cashier-fr');
+    ws.style.removeProperty('--tile-scale');
+    return;
+  }
+  ws.style.setProperty('--queue-fr', String(L.queue));
+  ws.style.setProperty('--cashier-fr', String(L.cart));
+  if (typeof L.tile === 'number') ws.style.setProperty('--tile-scale', String(L.tile));
+  else ws.style.removeProperty('--tile-scale');
+}
+
+function saveWindowLayout() {
+  try {
+    if (state.layout) localStorage.setItem(WL.KEY, JSON.stringify(state.layout));
+    else localStorage.removeItem(WL.KEY);
+  } catch (e) { /* localStorage может быть недоступен */ }
+}
+
+/* актуальные пропорции для UI настроек (если не заданы — базовые) */
+function currentProportions() {
+  const L = state.layout;
+  return {
+    queue: L && typeof L.queue === 'number' ? L.queue : WL.DEF.queue,
+    cart: L && typeof L.cart === 'number' ? L.cart : WL.DEF.cart,
+    tile: L && typeof L.tile === 'number' ? L.tile : WL.DEF.tile
+  };
+}
+
+function isDefaultLayout(p) {
+  return Math.abs(p.queue - WL.DEF.queue) < 0.004 &&
+         Math.abs(p.cart - WL.DEF.cart) < 0.004 &&
+         Math.abs(p.tile - WL.DEF.tile) < 0.012;
+}
+
+function updateWindowUI() {
+  const cur = currentProportions();
+  const qr = $('ws-queue-range');
+  const cr = $('ws-cart-range');
+  const tr = $('ws-tile-range');
+  const qv = $('ws-queue-value');
+  const cv = $('ws-cart-value');
+  const tv = $('ws-tile-value');
+  if (qr && qv) {
+    qr.value = String(Math.round(cur.queue * 100));
+    qv.textContent = Math.round(cur.queue * 100) + '%';
+  }
+  if (cr && cv) {
+    cr.value = String(Math.round(cur.cart * 100));
+    cv.textContent = Math.round(cur.cart * 100) + '%';
+  }
+  if (tr && tv) {
+    tr.value = String(Math.round(cur.tile * 100));
+    tv.textContent = Math.round(cur.tile * 100) + '%';
+  }
+}
+
+/* изменение конкретного параметра: сохраняем и применяем */
+function setWindowLayoutParam(key, value) {
+  const next = currentProportions();
+  next[key] = value;
+  state.layout = isDefaultLayout(next) ? null : next;
+  saveWindowLayout();
+  applyWindowLayout();
+  updateWindowUI();
+}
+
+function commitWindowLayoutFromUI() {
+  const q = parseFloat($('ws-queue-range').value) / 100;
+  const c = parseFloat($('ws-cart-range').value) / 100;
+  const t = parseFloat($('ws-tile-range').value) / 100;
+  const next = { queue: q, cart: c, tile: t };
+  state.layout = isDefaultLayout(next) ? null : next;
+  saveWindowLayout();
+  applyWindowLayout();
+  updateWindowUI();
+}
+
+/* --- плашка с процентом во время перетаскивания --- */
+let wlTip = null;
+function showDragTip(text, x, y) {
+  if (!wlTip) {
+    wlTip = el('div', 'ws-drag-tip');
+    document.body.appendChild(wlTip);
+  }
+  wlTip.textContent = text;
+  wlTip.style.left = Math.round(x) + 'px';
+  wlTip.style.top = Math.round(y) + 'px';
+  wlTip.classList.add('show');
+}
+function hideDragTip() {
+  if (wlTip) wlTip.classList.remove('show');
+}
+
+/* --- перетаскивание разделителей ---
+   Считаем от реального размера трека (без толщины разделителя):
+   fr = трек / (контейнер - разделитель), поэтому граница едет ровно за курсором. */
+function startSplitterDrag(kind, node, startEvent) {
+  const ws = wsEl();
+  if (!ws) return;
+  if (kind === 'cart' && isNarrow()) return;
+  if (kind === 'queue' && !isBothMode()) return;
+
+  const rp = remPx();
+  const cc = cashierContentEl();
+  const container = kind === 'queue' ? ws : cc;
+  if (!container) return;
+
+  const contRect = container.getBoundingClientRect();
+  const gapPx = (kind === 'queue' ? WL.GAP.queue : WL.GAP.cart) * rp;
+  const trackLen = Math.max(1, (kind === 'queue' ? contRect.height : contRect.width) - gapPx);
+  const cur = currentProportions();
+  const L = wlLimits();
+  const lo = kind === 'queue' ? L.queueMin : L.cartMin;
+  const hi = Math.max(lo, kind === 'queue' ? L.queueMax : L.cartMax);
+  const startProp = kind === 'queue' ? cur.queue : cur.cart;
+  const startCoord = kind === 'queue' ? startEvent.clientY : startEvent.clientX;
+
+  let value = clamp(startProp, lo, hi);
+  let moved = false;
+
+  const apply = () => {
+    ws.style.setProperty(kind === 'queue' ? '--queue-fr' : '--cashier-fr', String(value));
+  };
+
+  const move = (e) => {
+    const coord = kind === 'queue' ? e.clientY : e.clientX;
+    if (!moved && Math.abs(coord - startCoord) < 2) return;
+    moved = true;
+    const delta = (coord - startCoord) / trackLen;
+    value = clamp(startProp + delta, lo, hi);
+    apply();
+    const pct = Math.round(value * 100) + '%';
+    showDragTip((kind === 'queue' ? 'ОЧЕРЕДЬ ' : 'КОРЗИНА ') + pct, e.clientX, e.clientY);
+  };
+
+  const finish = (e) => {
+    node.removeEventListener('pointermove', move);
+    node.removeEventListener('pointerup', finish);
+    node.removeEventListener('pointercancel', finish);
+    try { if (e && node.releasePointerCapture && node.hasPointerCapture(e.pointerId)) node.releasePointerCapture(e.pointerId); } catch (err) {}
+    document.body.classList.remove('ws-resizing', 'ws-resizing-v');
+    document.body.style.cursor = '';
+    node.classList.remove('dragging');
+    hideDragTip();
+    if (!moved) return;
+    setWindowLayoutParam(kind, Math.round(value * 100) / 100);
+  };
+
+  try { node.setPointerCapture(startEvent.pointerId); } catch (err) {}
+  /* крест-курсор на всём экране, чтобы нельзя было промахнуться за пределы ручки */
+  document.body.style.cursor = kind === 'queue' ? 'row-resize' : 'col-resize';
+  document.body.classList.add('ws-resizing');
+  if (kind === 'cart') document.body.classList.add('ws-resizing-v');
+  node.classList.add('dragging');
+  if (startEvent.cancelable) startEvent.preventDefault();
+  node.addEventListener('pointermove', move);
+  node.addEventListener('pointerup', finish);
+  node.addEventListener('pointercancel', finish);
+  showDragTip((kind === 'queue' ? 'ОЧЕРЕДЬ ' : 'КОРЗИНА ') + Math.round(value * 100) + '%', startEvent.clientX, startEvent.clientY);
+}
+
+/* двойной клик по ручке — вернуть базовую пропорцию именно этого окна */
+function resetSplitterDimension(kind) {
+  const cur = currentProportions();
+  if (kind === 'queue') setWindowLayoutParam('queue', WL.DEF.queue);
+  else setWindowLayoutParam('cart', WL.DEF.cart);
+}
+
+function initWindowLayout() {
+  /* загруженные пользовательские размеры применяем сразу */
+  if (state.layout) applyWindowLayout();
+
+  const sq = $('splitter-queue');
+  const sc = $('splitter-cart');
+  [ [sq, 'queue'], [sc, 'cart'] ].forEach(([node, kind]) => {
+    if (!node) return;
+    node.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      startSplitterDrag(kind, node, e);
+    });
+    node.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      resetSplitterDimension(kind);
+    });
+    node.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 0.05 : 0.01;
+      const cur = currentProportions();
+      const L = wlLimits();
+      if (kind === 'queue') {
+        if (e.key === 'ArrowUp') { e.preventDefault(); setWindowLayoutParam('queue', clamp(cur.queue - step, L.queueMin, L.queueMax)); }
+        if (e.key === 'ArrowDown') { e.preventDefault(); setWindowLayoutParam('queue', clamp(cur.queue + step, L.queueMin, L.queueMax)); }
+      } else {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); setWindowLayoutParam('cart', clamp(cur.cart - step, L.cartMin, L.cartMax)); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); setWindowLayoutParam('cart', clamp(cur.cart + step, L.cartMin, L.cartMax)); }
+      }
+    });
+  });
+
+  /* модалка настроек */
+  const modal = $('modal-window-settings');
+  const openBtn = $('btn-window-settings');
+  if (openBtn && modal) {
+    openBtn.addEventListener('click', () => {
+      initWindowLayoutUIOnce();
+      updateWindowUI();
+      openModal('modal-window-settings');
+    });
+  }
+  if (modal) {
+    initWindowLayoutUIOnce();
+  }
+  window.addEventListener('resize', () => {
+    if (state.layout) { applyWindowLayout(); }
+  });
+  /* приложение показывается не сразу (логин) — пересчитываем ограничения и на load */
+  window.addEventListener('load', () => { if (state.layout) applyWindowLayout(); });
+}
+
+let wlUiReady = false;
+function initWindowLayoutUIOnce() {
+  if (wlUiReady) return;
+  wlUiReady = true;
+  const qr = $('ws-queue-range');
+  const cr = $('ws-cart-range');
+  const tr = $('ws-tile-range');
+  if (qr) qr.addEventListener('input', commitWindowLayoutFromUI);
+  if (cr) cr.addEventListener('input', commitWindowLayoutFromUI);
+  if (tr) tr.addEventListener('input', commitWindowLayoutFromUI);
+  const closeBtn = $('ws-close');
+  const doneBtn = $('ws-done');
+  const resetBtn = $('ws-reset');
+  if (closeBtn) closeBtn.addEventListener('click', () => closeModal('modal-window-settings'));
+  if (doneBtn) doneBtn.addEventListener('click', () => closeModal('modal-window-settings'));
+  if (resetBtn) resetBtn.addEventListener('click', () => {
+    state.layout = null;
+    saveWindowLayout();
+    applyWindowLayout();
+    updateWindowUI();
+  });
+  const modal = $('modal-window-settings');
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal('modal-window-settings');
+    });
+  }
+  if ($('ws-close')) $('ws-close').innerHTML = (ICONS.close || '');
+}
+
 /* ---------- Старт ---------- */
 (async function init() {
   paintIcons();
+  initWindowLayout();
   const title = CFG.TITLE || 'КОФЕЙНЯ';
   if ($('login-brand-title')) $('login-brand-title').textContent = title;
   if ($('header-title')) $('header-title').textContent = title;

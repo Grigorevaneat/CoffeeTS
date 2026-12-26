@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>КОФЕЙНЯ · КАССА</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 <body>
 
@@ -59,6 +60,7 @@
 
     <div class="header-right">
       <button id="btn-timer" class="btn btn-ghost btn-timer" title="СТОП-ПРОДАЖИ ЧЕРЕЗ 10 МИНУТ"></button>
+      <button id="btn-window-settings" class="btn btn-ghost btn-icon" title="НАСТРОИТЬ ОКНА" aria-label="НАСТРОИТЬ ОКНА"></button>
       <button id="btn-logout" class="btn btn-ghost btn-icon" title="ВЫЙТИ" aria-label="ВЫЙТИ"></button>
       <button id="btn-close-shift" class="btn btn-accent">ЗАКРЫТЬ СМЕНУ</button>
     </div>
@@ -96,13 +98,16 @@
       </div>
     </section>
 
+    <!-- Разделитель «очередь / касса» (тянуть по вертикали) -->
+    <div id="splitter-queue" class="ws-splitter ws-splitter-h" role="separator" aria-orientation="horizontal" aria-label="ИЗМЕНИТЬ ВЫСОТУ ОЧЕРЕДИ" tabindex="0" title="ПОТЯНИТЕ, ЧТОБЫ ИЗМЕНИТЬ ВЫСОТУ"></div>
+
     <!-- Касса (снизу в режиме «Оба») -->
     <section id="panel-cashier" class="panel panel-cashier">
 
       <div class="guest-row">
         <span class="ic ic-field" data-icon="user"></span>
         <label class="field-label-inline" for="guest-name">ГОСТЬ</label>
-        <input id="guest-name" class="input input-guest" placeholder="ИМЯ ГОСТЯ (НЕОБЯЗАТЕЛЬНО)">
+        <input id="guest-name" class="input input-guest" placeholder="ИМЯ ГОСТЯ ">
       </div>
 
       <div class="cashier-content">
@@ -126,6 +131,9 @@
           </div>
         </div>
 
+        <!-- Разделитель «плитки / корзина» (тянуть по горизонтали) -->
+        <div id="splitter-cart" class="ws-splitter ws-splitter-v" role="separator" aria-orientation="vertical" aria-label="ИЗМЕНИТЬ ШИРИНУ КОРЗИНЫ" tabindex="0" title="ПОТЯНИТЕ, ЧТОБЫ ИЗМЕНИТЬ ШИРИНУ"></div>
+
         <!-- Корзина -->
         <div class="cart-area">
           <div class="cart-head">
@@ -143,13 +151,13 @@
             <div class="cart-total-row">
               <span class="cart-total-label">СУММА</span>
               <span id="cart-total" class="cart-total-value">0 ₽</span>
-              <button id="btn-override" class="btn btn-ghost btn-icon btn-icon-sm" title="СКОРРЕКТИРОВАТЬ СУММУ" aria-label="СКОРРЕКТИРОВАТЬ СУММУ"></button>
+              <button id="btn-override" class="btn btn-ghost btn-icon btn-icon-sm" title="СВОЯ СУММА — НАЖМИТЕ И ВВЕДИТЕ" aria-label="СВОЯ СУММА"></button>
             </div>
 
             <div id="override-row" class="override-row" hidden>
               <label class="field-label-inline" for="override-input">СВОЯ СУММА</label>
-              <input id="override-input" class="input" type="number" min="0" step="1" placeholder="0">
-              <button id="btn-override-reset" class="btn btn-ghost btn-sm">СБРОСИТЬ</button>
+              <input id="override-input" class="input" type="number" inputmode="numeric" min="0" step="1" placeholder="0">
+              <button id="btn-override-reset" class="btn btn-ghost btn-sm" title="ВЕРНУТЬ РАСЧЁТ ПО НАПИТКАМ">СБРОСИТЬ</button>
             </div>
 
             <div class="payment-row">
@@ -226,6 +234,62 @@
       <button id="btn-close-old-shift" class="btn btn-accent btn-block">ЗАКРЫТЬ ЕЁ СЕЙЧАС</button>
       <button id="btn-abandon-old-shift" class="btn btn-ghost btn-block">НАЧАТЬ НОВУЮ (БЕЗ ЗАКРЫТИЯ)</button>
     </div>
+  </div>
+</div>
+
+<!-- ================= МОДАЛКА НАСТРОЙКИ ОКОН ================= -->
+<div id="modal-window-settings" class="modal-backdrop" hidden style="display:none">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ws-title">
+    <div class="modal-header">
+      <div class="modal-header-text">
+        <span class="modal-kicker">РАЗМЕРЫ ОКОН</span>
+        <h3 id="ws-title">НАСТРОЙКА ОКОН</h3>
+      </div>
+      <button id="ws-close" class="modal-close" aria-label="ЗАКРЫТЬ"></button>
+    </div>
+    <div class="modal-body ws-body">
+      <p class="ws-hint">Потяните за разделитель между очередью и кассой или между плитками и корзиной прямо на экране — или подстройте ползунками ниже. Изменения сохраняются автоматически и применяются при следующем входе.</p>
+
+      <div class="ws-block">
+        <div class="ws-block-head">
+          <span class="ws-block-title">ОЧЕРЕДЬ / КАССА</span>
+          <span class="ws-block-value" id="ws-queue-value">—</span>
+        </div>
+        <input id="ws-queue-range" class="ws-range" type="range" min="15" max="70" step="1" aria-label="Высота очереди">
+        <div class="ws-range-ends"><span>МЕНЬШЕ ОЧЕРЕДЬ</span><span>БОЛЬШЕ ОЧЕРЕДЬ</span></div>
+      </div>
+
+      <div class="ws-block">
+        <div class="ws-block-head">
+          <span class="ws-block-title">ПЛИТКИ / КОРЗИНА</span>
+          <span class="ws-block-value" id="ws-cart-value">—</span>
+        </div>
+        <input id="ws-cart-range" class="ws-range" type="range" min="18" max="75" step="1" aria-label="Ширина корзины">
+        <div class="ws-range-ends"><span>МЕНЬШЕ КОРЗИНА</span><span>БОЛЬШЕ КОРЗИНА</span></div>
+      </div>
+
+      <div class="ws-block">
+        <div class="ws-block-head">
+          <span class="ws-block-title">ВЫСОТА ПЛИТОК</span>
+          <span class="ws-block-value" id="ws-tile-value">—</span>
+        </div>
+        <input id="ws-tile-range" class="ws-range" type="range" min="85" max="160" step="5" aria-label="Высота плиток">
+        <div class="ws-range-ends"><span>КОМПАКТНО</span><span>КРУПНЕЕ</span></div>
+      </div>
+    </div>
+    <div class="modal-footer modal-footer-split">
+      <button id="ws-reset" class="btn btn-ghost">СБРОСИТЬ</button>
+      <button id="ws-done" class="btn btn-primary">ГОТОВО</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ПЛАШКА СТОП-ПРОДАЖ ================= -->
+<div id="stop-sales-overlay" class="stop-sales-overlay" hidden>
+  <button id="stop-sales-close" class="stop-sales-close" aria-label="ЗАКРЫТЬ">✕</button>
+  <div class="stop-sales-message">
+    <span class="stop-sales-icon" aria-hidden="true"></span>
+    <p class="stop-sales-text">!ВНИМАНИЕ ИДЁТ ВОВА!<br> ПРЕКРАЩАЕМ ПРОДАЖУ<br>!НАЧИНАЕТСЯ СЕМИНАР!</p>
   </div>
 </div>
 

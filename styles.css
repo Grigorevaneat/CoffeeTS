@@ -392,18 +392,88 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
   overflow: hidden;
   background: var(--paper);
 }
-/* «Оба»: очередь сверху (~33%), касса снизу */
-.workspace.mode-both { grid-template-rows: minmax(12.6667rem, 33%) 1fr; }
+/* «Оба»: очередь сверху (~33%), касса снизу.
+   Базовая пропорция 33/67 — та самая, что была раньше (0.7rem отданы
+   на перетаскиваемый разделитель). Пользователь может задать свою высоту
+   очереди — тогда на .workspace выставляется inline-переменная --queue-fr
+   (доля от рабочей области), см. блок «Настройка окон» в app.js. */
+.workspace.mode-both {
+  grid-template-rows:
+    minmax(
+      12rem,
+      calc((100% - var(--ws-gap-h, 0.7rem)) * clamp(var(--queue-fr-min, 0.15), var(--queue-fr, 0.33), var(--queue-fr-max, 0.7)))
+    )
+    var(--ws-gap-h, 0.7rem) 1fr;
+}
+.workspace.mode-both .ws-splitter-h { display: flex; }
 /* «Касса»: только касса */
 .workspace.mode-cashier { grid-template-rows: 1fr; }
 .workspace.mode-cashier .panel-queue { display: none; }
+.workspace.mode-cashier .ws-splitter-h { display: none; }
 /* «Очередь»: только очередь */
 .workspace.mode-queue { grid-template-rows: 1fr; }
 .workspace.mode-queue .panel-cashier { display: none; }
+.workspace.mode-queue .ws-splitter-h { display: none; }
 
 .panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .panel-queue { background: var(--card); border-bottom: 0.0667rem solid var(--line); }
 .panel-cashier { background: var(--paper); padding: 0.5rem 0.8rem 0.6rem; gap: 0.4rem; }
+
+/* ============ РАЗДЕЛИТЕЛИ ОКОН (перетаскивание) ============
+   Толстая зона захвата и видимая «ручка» — тянуть удобно мышкой и пальцем.
+   Двойной клик по ручке — сброс к базовым пропорциям. */
+.workspace {
+  --ws-gap-h: 0.7rem;   /* толщина горизонтального разделителя (очередь/касса) */
+}
+.ws-splitter {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  background: transparent;
+  position: relative;
+  z-index: 6;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ws-splitter::before {
+  content: '';
+  border-radius: 66.6rem;
+  background: var(--line-2);
+  transition: background .15s, width .15s, height .15s;
+}
+.ws-splitter:hover::before,
+.ws-splitter:focus-visible::before,
+.ws-splitter.dragging::before { background: var(--accent); }
+
+.ws-splitter-h {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  cursor: row-resize;
+  background: var(--paper);
+}
+.ws-splitter-h::before { width: 5rem; height: 0.34rem; }
+.ws-splitter-h:hover::before,
+.ws-splitter-h:focus-visible::before,
+.ws-splitter-h.dragging::before { height: 0.46rem; }
+
+.ws-splitter-v {
+  --ws-gap-v: 1rem;     /* толщина вертикального разделителя (плитки/корзина) */
+  cursor: col-resize;
+  margin: 0;            /* зона захвата занимает всю колонку-разделитель */
+}
+.ws-splitter-v::before { width: 0.34rem; height: 5rem; }
+.ws-splitter-v:hover::before,
+.ws-splitter-v:focus-visible::before,
+.ws-splitter-v.dragging::before { width: 0.46rem; }
+
+/* во время перетаскивания: никакого выделения текста и лагов */
+body.ws-resizing, body.ws-resizing * { user-select: none !important; cursor: row-resize; }
+body.ws-resizing.ws-resizing-v, body.ws-resizing.ws-resizing-v * { cursor: col-resize; }
+body.ws-resizing iframe { pointer-events: none; }
+body.ws-resizing .ws-splitter::before { background: var(--accent); }
+body.ws-resizing .ws-splitter-h::before { height: 0.46rem; }
+body.ws-resizing .ws-splitter-v::before { width: 0.46rem; }
 
 /* ============ ОЧЕРЕДЬ ============ */
 .panel-header {
@@ -566,11 +636,20 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
 .cashier-content {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.7rem;
+  /* базовое соотношение плитки/корзина == 1:1 (раньше было gap 0.7rem и две
+     колонки 1fr). Разделитель занимает 0.6rem, а --cashier-fr — доля корзины
+     в оставшемся месте (0.5 == базовая раскладка). */
+  grid-template-columns:
+    minmax(0, calc((100% - var(--ws-gap-v, 1rem)) * (1 - clamp(var(--cashier-fr-min, 0.2), var(--cashier-fr, 0.5), var(--cashier-fr-max, 0.75)))))
+    var(--ws-gap-v, 1rem)
+    minmax(0, calc((100% - var(--ws-gap-v, 1rem)) * clamp(var(--cashier-fr-min, 0.2), var(--cashier-fr, 0.5), var(--cashier-fr-max, 0.75))));
+  gap: 0;
   min-height: 0;
   overflow: hidden;
 }
+.cashier-content .tiles-area { grid-column: 1; }
+.cashier-content .ws-splitter-v { display: flex; grid-column: 2; }
+.cashier-content .cart-area { grid-column: 3; }
 
 /* Плитки */
 .tiles-area { overflow-y: auto; padding-right: 0.4rem; }
@@ -605,7 +684,7 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 4.2rem;
+  min-height: calc(4.2rem * var(--tile-scale, 1));
   padding: 0.45rem 0.75rem;
   text-align: left;
   background: var(--card);
@@ -728,7 +807,12 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
   font-variant-numeric: tabular-nums;
 }
 .override-row { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.45rem; }
-.override-row .input { width: 7.3333rem; flex: none; }
+.override-row .input { flex: 1; min-width: 0; font-size: 1.0667rem; font-weight: 700; text-align: right; }
+.override-row .field-label-inline { flex: none; }
+.override-row .btn { flex: none; }
+/* активный карандаш (режим своей суммы) */
+#btn-override.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+#btn-override.active:hover { background: var(--accent-d); border-color: var(--accent-d); }
 
 .payment-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-bottom: 0.4rem; }
 .pay-btn {
@@ -994,7 +1078,6 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
 
 /* ============ АДАПТИВ ============ */
 @media (max-width: 1080px) {
-  .cashier-content { grid-template-columns: 1fr 1fr; }
   .header-shift-time { display: none; }
 }
 
@@ -1003,8 +1086,16 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
   .header-center { order: 3; width: 100%; }
   .header-right { margin-left: auto; }
 
-  .workspace.mode-both { grid-template-rows: minmax(12.6667rem, 40%) 1fr; }
+  .workspace.mode-both {
+    grid-template-rows:
+      minmax(
+        12rem,
+        calc((100% - 0.7rem) * clamp(var(--queue-fr-m-min, 0.15), var(--queue-fr, 0.4), var(--queue-fr-m-max, 0.7)))
+      )
+      0.7rem 1fr;
+  }
   .panel-cashier { overflow-y: auto; }
+  .ws-splitter-v { display: none !important; }
   .cashier-content { display: flex; flex-direction: column; overflow: visible; }
   .tiles-area { overflow: visible; }
   .cart-area { overflow: visible; }
@@ -1021,3 +1112,183 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
   .tiles-grid { grid-template-columns: repeat(auto-fit, minmax(8.5333rem, 1fr)); }
   .stat-grid { grid-template-columns: 1fr; }
 }
+
+/* ============ ПЛАШКА СТОП-ПРОДАЖ ============ */
+.stop-sales-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: rgba(212, 77, 53, 0.45);
+  -webkit-backdrop-filter: blur(0.15rem);
+  backdrop-filter: blur(0.15rem);
+  border: 0.4rem solid #7A1F14;
+  box-sizing: border-box;
+  animation: stopSalesPulse 1.2s ease-in-out infinite;
+}
+.stop-sales-overlay[hidden] { display: none; }
+
+@keyframes stopSalesPulse {
+  0%, 100% { background: rgba(181, 68, 47, .35); }
+  50%      { background: rgba(181, 68, 47, .10); }
+}
+
+.stop-sales-close {
+  position: absolute;
+  top: 1.2rem;
+  right: 1.2rem;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 0.1333rem solid #7A1F14;
+  border-radius: 50%;
+  background: #fff;
+  color: #7A1F14;
+  font-size: 1.4rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0.6rem 1.4rem rgba(90, 20, 10, .35);
+  transition: background .15s, color .15s, transform .1s;
+}
+.stop-sales-close:hover { background: #7A1F14; color: #fff; }
+.stop-sales-close:active { transform: scale(.94); }
+
+.stop-sales-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2rem;
+  max-width: 44rem;
+  text-align: center;
+}
+.stop-sales-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.2vw, 3rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #B5442F;
+  text-shadow: 0 0.15rem 0.4rem rgba(255, 255, 255, .6);
+}
+.stop-sales-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3rem;
+  color: #7A1F14;
+}
+/* ============ НАСТРОЙКА ОКОН (модалка) ============ */
+.ws-body { display: flex; flex-direction: column; gap: 1.1rem; }
+.ws-hint {
+  margin: 0;
+  font-size: 0.8667rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.ws-block {
+  padding: 0.9rem 1rem 0.8rem;
+  background: var(--paper);
+  border: 0.0667rem solid var(--line);
+  border-radius: 0.9333rem;
+}
+.ws-block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.7rem;
+}
+.ws-block-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.ws-block-value {
+  font-family: var(--font-display);
+  font-size: 1.1333rem;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ws-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1.6rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+.ws-range::-webkit-slider-runnable-track {
+  height: 0.4rem;
+  border-radius: 66.6rem;
+  background: var(--line-2);
+}
+.ws-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.3333rem;
+  height: 1.3333rem;
+  margin-top: -0.4667rem;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 0.1333rem solid #fff;
+  box-shadow: 0 0.2667rem 0.6667rem -0.2rem rgba(42,32,24,.6);
+}
+.ws-range::-moz-range-track {
+  height: 0.4rem;
+  border-radius: 66.6rem;
+  background: var(--line-2);
+}
+.ws-range::-moz-range-thumb {
+  width: 1.0667rem;
+  height: 1.0667rem;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 0.1333rem solid #fff;
+  box-shadow: 0 0.2667rem 0.6667rem -0.2rem rgba(42,32,24,.6);
+}
+.ws-range:focus-visible { outline: 0.1333rem solid var(--accent); outline-offset: 0.2rem; border-radius: 0.4rem; }
+.ws-range-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  font-size: 0.6667rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+@media (max-width: 480px) {
+  .ws-range-ends { font-size: 0.6rem; }
+}
+
+/* Всплывающий процент при перетаскивании разделителя */
+.ws-drag-tip {
+  position: fixed;
+  z-index: 200;
+  transform: translate(-50%, calc(-100% - 0.6rem));
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 66.6rem;
+  box-shadow: 0 0.6rem 1.4rem -0.6rem rgba(30,20,12,.7);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .12s;
+}
+.ws-drag-tip.show { opacity: 1; }
