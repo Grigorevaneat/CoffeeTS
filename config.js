@@ -7,7 +7,7 @@ window.KASSA_CONFIG = {
   TITLE: 'Кофе Teen Street',
 
   // Стоимость доп. шота (должна совпадать с логикой справочника)
-  EXTRA_SHOT_PRICE: 130,
+  EXTRA_SHOT_PRICE: 65,
 
   // Длительность таймера стоп-продаж в минутах
   STOP_SALES_MINUTES: 10,
