@@ -10,7 +10,7 @@ window.KASSA_CONFIG = {
   EXTRA_SHOT_PRICE: 130,
 
   // Длительность таймера стоп-продаж в минутах
-  STOP_SALES_MINUTES: 10,
+  STOP_SALES_MINUTES: 1,
 
   // Частота автообновления очереди, мс
   QUEUE_REFRESH_MS: 15000
